@@ -980,7 +980,7 @@ static void get_battery_capacity(struct battery_info *battery)
 	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_CAPACITY, &value);
 	if (ret < 0) {
 		pr_err("%s: Fail to execute capacity property\n", __func__);
-		return;
+		goto cleanup;
 	}
 	raw_soc = value.intval;
 
@@ -989,7 +989,7 @@ static void get_battery_capacity(struct battery_info *battery)
 	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_CAPACITY, &value);
 	if (ret < 0) {
 		pr_err("%s: Fail to execute scaled capacity property\n", __func__);
-		return;
+		goto cleanup;
 	}
 	battery->soc_fg = value.intval;
 
@@ -1020,6 +1020,7 @@ static void get_battery_capacity(struct battery_info *battery)
 
 	}
 
+cleanup:
 	power_supply_put(psy);
 }
 
@@ -1258,11 +1259,11 @@ static void check_charging_full(
 			return;
 		}
 		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_STATUS, &value);
+		power_supply_put(psy);
 		if (ret < 0) {
 			pr_err("%s: Fail to execute property\n", __func__);
 			return;
 		}
-		power_supply_put(psy);
 
 		if ((battery->status != value.intval
 					&& value.intval == POWER_SUPPLY_STATUS_FULL)) {
@@ -1427,8 +1428,8 @@ static void battery_external_power_changed(struct power_supply *psy) {
 	}
 	if (battery->psy_battery && (old_wlc_connected != battery->wlc_connected || old_wlc_authentic != battery->wlc_authentic))
 		power_supply_changed(battery->psy_battery);
-external_power_changed_fail:
 	power_supply_put(wlc_psy);
+external_power_changed_fail:
 	delayed_charging_ps_changed(battery);
 	mutex_unlock(&battery->wlc_state_lock);
 }
@@ -1440,7 +1441,7 @@ static void bat_monitor_work(struct work_struct *work)
 	union power_supply_propval value;
 	struct power_supply *psy;
 	struct thermal_zone_device *tzd;
-	int old_charging_current, old_temp_index, old_capacity, old_health, old_status;
+	int old_charging_current, old_capacity, old_health, old_status;
 	int ret;
 
 	tzd = thermal_zone_get_zone_by_name(battery->pdata->wlc_tz_name);
@@ -1472,6 +1473,7 @@ static void bat_monitor_work(struct work_struct *work)
 		goto continue_monitor;
 	}
 	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_PRESENT, &value);
+	power_supply_put(psy);
 	if (ret < 0) {
 		pr_err("%s: Fail to execute property\n", __func__);
 	} else {
@@ -1485,7 +1487,6 @@ static void bat_monitor_work(struct work_struct *work)
 	old_capacity = battery->soc_spoof;
 	old_health = battery->health;
 	old_status = battery->status;
-	old_temp_index = battery->temp_index;
 	get_battery_info(battery);
 
 	// If capacity drops too much, reset the temperature throttling
@@ -1533,7 +1534,6 @@ continue_monitor:
 			battery->wlc_voltage
 			);
 
-	power_supply_put(psy);
 	alarm_cancel(&battery->monitor_alarm);
 	alarm_start_relative(&battery->monitor_alarm, ktime_set(battery->monitor_alarm_interval, 0));
 }
