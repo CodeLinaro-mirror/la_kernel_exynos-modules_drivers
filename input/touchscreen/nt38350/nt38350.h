@@ -149,7 +149,6 @@ struct nvt_ts_data {
 	bool irq_enabled;
 	bool idle_mode;
 	char trimid[10];
-	bool standby;
 };
 
 #if NVT_TOUCH_PROC
@@ -158,11 +157,6 @@ struct nvt_flash_data{
 	struct i2c_client *client;
 };
 #endif
-
-typedef enum {
-	DEEP_SLEEP_MODE			= 0x11,
-	WAKEUP_GESTURE_MODE		= 0x13
-} TOUCH_POWER_MODE;
 
 typedef enum {
 	RESET_STATE_INIT = 0xA0,// IC reset

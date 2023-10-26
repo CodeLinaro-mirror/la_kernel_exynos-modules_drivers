@@ -32,7 +32,6 @@
 #define NVT_HOPPING_FREQ "nvt_hopping_freq"
 #define NVT_TRIMID "nvt_trimid"
 #define NVT_HISTORY_EVENT "nvt_history_event"
-#define NVT_STANDBY "nvt_standby"
 #endif
 
 #define BUS_TRANSFER_LENGTH  64
@@ -59,7 +58,6 @@ static struct proc_dir_entry *NVT_proc_sensing_entry;
 static struct proc_dir_entry *NVT_proc_hopping_freq_entry;
 static struct proc_dir_entry *NVT_proc_trimid_entry;
 static struct proc_dir_entry *NVT_proc_history_event_entry;
-static struct proc_dir_entry *NVT_proc_standby_entry;
 #endif
 /*******************************************************
 Description:
@@ -1102,68 +1100,6 @@ static const struct file_operations nvt_history_event_fops = {
 	.release = seq_release,
 };
 #endif
-
-/*******************************************************
-Description:
-	Novatek touchscreen /proc/nvt_standby. (read/write)
-
-return:
-Read:
-	standby mode
-Write:
-	0 : standby off
-	1 : standby on
-*******************************************************/
-
-static int nvt_standby_show(struct seq_file *sfile, void *v)
-{
-	if (mutex_lock_interruptible(&ts->lock))
-		return -ERESTARTSYS;
-
-	NVT_LOG("Standby mode %s\n", ts->standby ? "enabled" : "disabled");
-	mutex_unlock(&ts->lock);
-
-	seq_printf(sfile, "Standby mode=%d\n", ts->standby);
-
-	return 0;
-}
-
-static int32_t nvt_standby_open(struct inode *inode, struct file *file)
-{
-
-	return single_open(file, &nvt_standby_show, NULL);
-}
-
-static ssize_t nvt_standby_write(struct file *filp, const char __user *buffer, size_t count, loff_t *ppos)
-{
-	int rc;
-	bool cmd;
-
-	if (mutex_lock_interruptible(&ts->lock))
-		return -ERESTARTSYS;
-
-	rc = kstrtobool_from_user(buffer, count, &cmd);
-	if (rc) {
-		NVT_LOG("kstrtobool failed, rc = %d\n", rc);
-		mutex_unlock(&ts->lock);
-		return -EINVAL;
-	}
-	ts->standby = cmd;
-	NVT_LOG("Set standby mode to \"%s\"\n", cmd ? "Enabled" : "Disabled");
-	mutex_unlock(&ts->lock);
-
-	return count;
-}
-
-static const struct file_operations nvt_standby_fops = {
-	.owner = THIS_MODULE,
-	.open = nvt_standby_open,
-	.write = nvt_standby_write,
-	.read = seq_read,
-	.llseek = seq_lseek,
-	.release = seq_release,
-};
-
 /*******************************************************
 Description:
 	Novatek touchscreen extra function proc. file node
@@ -1254,14 +1190,6 @@ int32_t nvt_extra_proc_init(void)
 	} else {
 		NVT_LOG("create proc/%s Succeeded!\n", NVT_HISTORY_EVENT);
 	}
-
-	NVT_proc_standby_entry = proc_create(NVT_STANDBY, 0644, NULL,&nvt_standby_fops);
-	if (NVT_proc_standby_entry == NULL) {
-		NVT_ERR("create proc/%s Failed!\n", NVT_STANDBY);
-		return -ENOMEM;
-	} else {
-		NVT_LOG("create proc/%s Succeeded!\n", NVT_STANDBY);
-	}
 #endif
 	return 0;
 }
@@ -1334,12 +1262,6 @@ void nvt_extra_proc_deinit(void)
 		remove_proc_entry(NVT_HISTORY_EVENT, NULL);
 		NVT_proc_history_event_entry = NULL;
 		NVT_LOG("Removed /proc/%s\n", NVT_HISTORY_EVENT);
-	}
-
-	if (NVT_proc_standby_entry != NULL) {
-		remove_proc_entry(NVT_STANDBY, NULL);
-		NVT_proc_standby_entry = NULL;
-		NVT_LOG("Removed /proc/%s\n", NVT_STANDBY);
 	}
 #endif
 }
