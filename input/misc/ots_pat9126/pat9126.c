@@ -363,6 +363,7 @@ static void pat9126_work_handler(struct work_struct *work)
 	if (delta_x != 0) {
 		/* Send delta_x as REL_WHEEL for rotation */
 		input_report_rel(ipdev, REL_WHEEL, delta_x);
+		pr_info("[PAT9126] WHEEL distance : %d\n", delta_x);
 		input_sync(ipdev);
 	}
 
